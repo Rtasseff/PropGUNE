@@ -1,0 +1,50 @@
+# PropGUNE Configuration
+# =====================
+#
+# This configures the section-by-section grant proposal editor.
+# Pipeline: parse markdown → per-section LLM edit → protection check → critic review → retry.
+# All inference runs locally via Ollama (air-gapped safe).
+
+# Model settings
+models:
+  editor: "qwen2.5:14b"       # Primary editing model
+  critic: "qwen2.5:14b"       # Critic/reviewer model (can be same or different)
+  # Alternatives to try:
+  # editor: "qwen2.5:32b"     # Higher quality, slower (CPU offload on 16GB VRAM)
+  # editor: "llama3.1:8b"     # Faster, lower quality
+  # critic: "llama3.1:8b"     # Smaller critic is often sufficient
+
+# Ollama connection
+ollama:
+  base_url: "http://localhost:11434"
+  timeout: 600                  # seconds; generous for large models with CPU offload
+
+# Generation parameters
+generation:
+  temperature: 0.3              # Low for consistent, faithful edits
+  num_ctx: 8192                 # Context window in tokens
+  # Increase num_ctx if sections + style references are long.
+  # 8192 is safe for 14B on 16GB VRAM; can push to 16384 with some models.
+
+# Editing pipeline
+pipeline:
+  max_critic_retries: 2         # Re-edit attempts when critic finds issues
+  run_critic: true              # Set false to skip critic pass (faster iteration)
+
+# Protected patterns (regex) - content the editor must not alter.
+# Each value is a Python regex. Matches are extracted and the editor is
+# instructed to preserve them verbatim. After editing, violations are checked.
+protected_patterns:
+  dollar_amounts: '\$[\d,]+(?:\.\d+)?(?:\s*[MBKmk]illion)?'   # $1,245,000  $3.5 million
+  percentages: '\d+(?:\.\d+)?%'                                 # 20%  15.3%
+  citations_numeric: '\[\d+(?:[-,\s]*\d+)*\]'                   # [1]  [1, 2]  [3-5]
+  citations_author_bracket: '\[[A-Z][^\]]{2,40},?\s*\d{4}[a-z]?\]'  # [Chen et al., 2023]  [IPCC, 2023]
+  citations_inline: '[A-Z][a-z]+(?:\s+et\s+al\.?)?\s*\(\d{4}[a-z]?\)'  # Preskill (2018)
+
+# Custom protected strings (exact match, case-sensitive).
+# Add PI names, equipment IDs, grant numbers, etc.
+# To use: replace the [] with a YAML list, e.g.:
+#   protected_strings:
+#     - "Dr. Jane Smith"
+#     - "NSF-2401234"
+protected_strings: []
